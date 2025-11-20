@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FHIR 互動式導覽</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutrals with Professional Blue -->
+    <!-- Application Structure Plan: 本應用設計為一個單頁教育性網站，旨在向使用者介紹 FHIR。結構採用主題式垂直捲動佈局，頂部有固定導覽列，可平滑滾動至四個關鍵部分：1. 介紹 (FHIR 是什麼及其核心優勢)，2. 核心概念 (互動式「資源瀏覽器」和「API 流程圖」)，3. 比較 (FHIR vs. 傳統標準的 Chart.js 圖表)，4. 應用情境 (一個實際的 HTML/CSS 步驟圖)。此結構選擇是為了引導非技術或初階用戶逐步理解從「是什麼」到「如何運作」再到「為何重要」的邏輯流程。互動性集中在「資源瀏覽器」，讓抽象的「資源」概念具體化，這是理解 FHIR 的關鍵。 -->
+    <!-- Visualization & Content Choices: 
+        1. 報告資訊:「模組化為...資源」 -> 目標: 演示「資源」的模組化特性 -> 呈現方式: 互動式「資源瀏覽器」(HTML 按鈕 + JS 更新 <pre> 標籤) -> 互動: 點擊「病患」、「觀察」等按鈕，動態顯示對應的（模擬）JSON 結構 -> 理由: 將抽象的「資源」概念轉化為具體的、可互動的範例，加深理解 -> 使用: Vanilla JS。
+        2. 報告資訊:「RESTful API 進行資料存取」 -> 目標: 解釋 API 的資料流 -> 呈現方式: 流程圖 (使用 HTML/Tailwind 的 flexbox 和 border 構建) -> 互動: 靜態視覺輔助說明 -> 理由: 清晰地視覺化客戶端、伺服器和資源之間的請求-回應循環 -> 使用: HTML/Tailwind。
+        3. 報告資訊:「降低系統整合的難度」(隱含與舊標準的比較) -> 目標: 量化 FHIR 相較於傳統標準(如 HL7v2)的優勢 -> 呈現方式: 長條圖 (Chart.js) -> 互動: 滑鼠懸停顯示工具提示(Tooltip) -> 理由: 透過視覺化圖表直觀對比開發速度、靈活性等關鍵指標，突顯 FHIR 的價值 -> 使用: Chart.js (Canvas)。
+        4. 報告資訊:「跨裝置和應用程式的互通性」 -> 目標: 展示實際應用 -> 呈現方式: 步驟卡片 (HTML/Tailwind 卡片佈局) -> 互動: 靜態視覺 -> 理由: 將技術概念與一個易於理解的真實世界醫療情境（如 App 查報告）聯繫起來 -> 使用: HTML/Tailwind。
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-link {
+            transition: color 0.3s;
+        }
+        .nav-link:hover {
+            color: #2563eb; 
+        }
+        .resource-btn {
+            transition: all 0.3s;
+        }
+        .resource-btn.active {
+            background-color: #2563eb;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .resource-btn:not(.active):hover {
+            background-color: #dbeafe;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+    <!-- Header & Navigation -->
+    <header class="sticky top-0 bg-white/95 backdrop-blur-sm shadow-md z-50">
+        <nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex-shrink-0">
+                    <h1 class="text-2xl font-bold text-blue-600">FHIR 互動導覽</h1>
+                </div>
+                <!-- Navigation Links -->
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#intro" data-target="intro" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-slate-600 cursor-pointer">什麼是 FHIR？</a>
+                        <a href="#concepts" data-target="concepts" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-slate-600 cursor-pointer">核心概念</a>
+                        <a href="#comparison" data-target="comparison" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-slate-600 cursor-pointer">標準比較</a>
+                        <a href="#usecase" data-target="usecase" class="nav-link px-3 py-2 rounded-md text-sm font-medium text-slate-600 cursor-pointer">應用情境</a>
+                    </div>
+                </div>
+                <!-- Mobile Menu Button (Hidden) -->
+                <div class="md:hidden">
+                    <span class="text-slate-500">導覽</span>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+
+        <!-- Section 1: What is FHIR? -->
+        <section id="intro" class="mb-20 pt-16 -mt-16">
+            <div class="text-center">
+                <h2 class="text-3xl font-bold text-slate-900 mb-4">什麼是 FHIR？</h2>
+                <p class="text-lg text-slate-600 max-w-3xl mx-auto">
+                    FHIR (快速健康照護互通資源) 是一套由 HL7 International 開發的醫療資訊交換標準。它旨在讓不同健康系統之間能更輕鬆、標準化地交換醫療數據，是實現現代醫療資訊互通性的關鍵。
+                </p>
+            </div>
+            <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <span class="text-4xl">🧩</span>
+                    <h3 class="text-xl font-semibold text-slate-800 mt-4 mb-2">模組化資源</h3>
+                    <p class="text-slate-600">將醫療資訊模組化為可重複使用的「資源」（如：病患、觀察、處方），結構清晰且易於管理。</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <span class="text-4xl">💻</span>
+                    <h3 class="text-xl font-semibold text-slate-800 mt-4 mb-2">現代網頁技術</h3>
+                    <p class="text-slate-600">使用現今主流的 RESTful API 及 JSON/XML 格式進行資料存取，大幅降低開發與系統整合的難度。</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <span class="text-4xl">📱</span>
+                    <h3 class="text-xl font-semibold text-slate-800 mt-4 mb-2">高度互通性</h3>
+                    <p class="text-slate-600">專為跨裝置和應用程式（網頁、行動 App、後台系統）的互通性而設計，促進資料流動。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Core Concepts -->
+        <section id="concepts" class="mb-20 pt-16 -mt-16">
+            <h2 class="text-3xl font-bold text-slate-900 mb-4 text-center">核心概念</h2>
+            <p class="text-lg text-slate-600 max-w-3xl mx-auto text-center mb-12">
+                FHIR 的核心建立在兩個主要概念之上：「資源 (Resources)」和「RESTful API」。這兩者結合，提供了彈性且強大的資料交換方式。
+            </p>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+                
+                <!-- Concept 1: Resources -->
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h3 class="text-2xl font-semibold text-slate-800 mb-4">1. 資源 (Resources): 模組化的積木</h3>
+                    <p class="text-slate-600 mb-6">
+                        「資源」是 FHIR 的基本建構單元，代表一個獨立的醫療資訊概念（例如一個病患、一次門診或一筆檢驗結果）。您可以透過點擊下方按鈕，查看不同資源的（模擬）簡易結構。
+                    </p>
+                    <div class="flex flex-wrap gap-3 mb-4">
+                        <button class="resource-btn active px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-medium" data-resource="patient">Patient (病患)</button>
+                        <button class="resource-btn px-4 py-2 bg-slate-100 text-slate-700 rounded-full font-medium" data-resource="observation">Observation (觀察/檢驗)</button>
+                        <button class="resource-btn px-4 py-2 bg-slate-100 text-slate-700 rounded-full font-medium" data-resource="encounter">Encounter (就診)</button>
+                    </div>
+                    <pre id="resource-display" class="bg-slate-800 text-white text-sm p-4 rounded-lg overflow-x-auto h-80">
+{
+  "resourceType": "Patient",
+  "id": "example-01",
+  "active": true,
+  "name": [
+    {
+      "use": "official",
+      "family": "陳",
+      "given": ["曉明"]
+    }
+  ],
+  "gender": "male",
+  "birthDate": "1985-03-15",
+  "telecom": [
+    {
+      "system": "phone",
+      "value": "0912-345-678"
+    }
+  ]
+}
+                    </pre>
+                </div>
+
+                <!-- Concept 2: RESTful API -->
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h3 class="text-2xl font-semibold text-slate-800 mb-4">2. RESTful API: 資料的橋樑</h3>
+                    <p class="text-slate-600 mb-6">
+                        FHIR 使用 RESTful API 作為存取這些資源的標準方法。開發者可以使用熟悉的 HTTP 指令（如 GET, POST, PUT）來讀取、新增或修改資料，如下方流程所示：
+                    </p>
+                    <div class="space-y-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="flex-shrink-0 bg-blue-100 text-blue-700 p-4 rounded-lg shadow-sm w-32 text-center">
+                                <span class="font-semibold">行動 App</span>
+                                <span class="block text-xs">(客戶端)</span>
+                            </div>
+                            <span class="text-2xl text-blue-500 font-bold">→</span>
+                            <div class="flex-grow bg-slate-100 p-4 rounded-lg shadow-sm">
+                                <span class="font-mono font-semibold text-green-700">GET</span>
+                                <span class="text-slate-700"> /Patient/example-01</span>
+                                <span class="block text-xs text-slate-500">(發出 API 請求)</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-end">
+                            <span class="text-2xl text-blue-500 font-bold transform -scale-y-100 -rotate-90">→</span>
+                        </div>
+
+                        <div class="flex items-center space-x-3">
+                             <div class="flex-grow bg-slate-100 p-4 rounded-lg shadow-sm">
+                                <span class="font-semibold text-blue-700">{ "resourceType": "Patient", ... }</span>
+                                <span class="block text-xs text-slate-500">(回傳 JSON 資源)</span>
+                            </div>
+                            <span class="text-2xl text-blue-500 font-bold">→</span>
+                            <div class="flex-shrink-0 bg-blue-100 text-blue-700 p-4 rounded-lg shadow-sm w-32 text-center">
+                                <span class="font-semibold">FHIR 伺服器</span>
+                                <span class="block text-xs">(資料庫)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Comparison -->
+        <section id="comparison" class="mb-20 pt-16 -mt-16">
+            <h2 class="text-3xl font-bold text-slate-900 mb-4 text-center">FHIR vs. 傳統標準 (如 HL7v2)</h2>
+            <p class="text-lg text-slate-600 max-w-3xl mx-auto text-center mb-12">
+                FHIR 的設計解決了許多舊有標準（如 HL7v2）所面臨的挑戰。這張圖表顯示了 FHIR 在幾個關鍵指標上的概念性優勢，這些優勢使其更適合現代的開發需求。
+            </p>
+            <div class="bg-white p-4 sm:p-8 rounded-lg shadow-lg">
+                <div class="chart-container">
+                    <canvas id="comparisonChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Use Case -->
+        <section id="usecase" class="mb-16 pt-16 -mt-16">
+            <h2 class="text-3xl font-bold text-slate-900 mb-4 text-center">實際應用情境</h2>
+            <p class="text-lg text-slate-600 max-w-3xl mx-auto text-center mb-12">
+                讓我們想像一個情境：病患「陳女士」想在手機 App 上查看她最新的血糖檢驗報告。這個過程完美展示了 FHIR 如何在幕後運作。
+            </p>
+            
+            <div class="relative flex flex-col md:flex-row justify-between items-center gap-8 md:gap-4">
+                <!-- Dashed line for desktop -->
+                <div class="hidden md:block absolute top-1/2 left-0 w-full h-0.5 border-t-2 border-dashed border-blue-400 -translate-y-1/2"></div>
+                
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="bg-white w-40 h-40 p-4 rounded-full shadow-lg flex items-center justify-center border-4 border-blue-500">
+                        <span class="text-4xl">📱</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mt-4">1. 病患登入 App</h3>
+                    <p class="text-sm text-slate-600 w-48">陳女士開啟醫院 App 並登入帳號。</p>
+                </div>
+                
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="bg-white w-40 h-40 p-4 rounded-full shadow-lg flex items-center justify-center border-4 border-slate-300">
+                        <span class="text-4xl">📡</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mt-4">2. App 發出 FHIR 請求</h3>
+                    <p class="text-sm text-slate-600 w-48">App 向醫院的 FHIR 伺服器請求陳女士的最新「Observation」資源。</p>
+                </div>
+                
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="bg-white w-40 h-40 p-4 rounded-full shadow-lg flex items-center justify-center border-4 border-slate-300">
+                        <span class="text-4xl">📄</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mt-4">3. 伺服器回傳資源</h3>
+                    <p class="text-sm text-slate-600 w-48">伺服器驗證通過後，以 FHIR JSON 格式回傳血糖的「Observation」資源。</p>
+                </div>
+
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="bg-white w-40 h-40 p-4 rounded-full shadow-lg flex items-center justify-center border-4 border-slate-300">
+                        <span class="text-4xl">📈</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mt-4">4. App 顯示結果</h3>
+                    <p class="text-sm text-slate-600 w-48">App 解析 JSON 資料，並將血糖數值以圖表化的友善介面呈現給陳女士。</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-10 bg-slate-100 border-t border-slate-200">
+        <p class="text-slate-500">這是一個基於 FHIR 概念的互動式導覽頁面。</p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Navigation Scrolling ---
+            const navLinks = document.querySelectorAll('.nav-link');
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = link.getAttribute('data-target');
+                    const targetElement = document.getElementById(targetId);
+                    if (targetElement) {
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                });
+            });
+
+            // --- Resource Explorer Logic ---
+            const resourceButtons = document.querySelectorAll('.resource-btn');
+            const resourceDisplay = document.getElementById('resource-display');
+
+            const mockData = {
+                patient: `{
+  "resourceType": "Patient",
+  "id": "example-01",
+  "active": true,
+  "name": [
+    {
+      "use": "official",
+      "family": "陳",
+      "given": ["曉明"]
+    }
+  ],
+  "gender": "male",
+  "birthDate": "1985-03-15",
+  "telecom": [
+    {
+      "system": "phone",
+      "value": "0912-345-678"
+    }
+  ]
+}`,
+                observation: `{
+  "resourceType": "Observation",
+  "id": "example-lab-01",
+  "status": "final",
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "15074-8",
+        "display": "血糖 (Glucose)"
+      }
+    ]
+  },
+  "subject": {
+    "reference": "Patient/example-01"
+  },
+  "valueQuantity": {
+    "value": 105,
+    "unit": "mg/dL",
+    "system": "http://unitsofmeasure.org"
+  }
+}`,
+                encounter: `{
+  "resourceType": "Encounter",
+  "id": "example-visit-01",
+  "status": "finished",
+  "class": {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+    "code": "AMB",
+    "display": "門診 (Ambulatory)"
+  },
+  "subject": {
+    "reference": "Patient/example-01"
+  },
+  "period": {
+    "start": "2025-11-20T09:00:00+08:00",
+    "end": "2025-11-20T09:30:00+08:00"
+  }
+}`
+            };
+
+            resourceButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    // Remove active class from all buttons
+                    resourceButtons.forEach(b => b.classList.remove('active', 'bg-blue-600', 'text-white'));
+                    // Add active class to clicked button
+                    btn.classList.add('active', 'bg-blue-600', 'text-white');
+                    
+                    const resourceName = btn.getAttribute('data-resource');
+                    if (mockData[resourceName]) {
+                        resourceDisplay.textContent = mockData[resourceName];
+                    }
+                });
+            });
+
+            // --- Comparison Chart.js Logic ---
+            const ctx = document.getElementById('comparisonChart');
+            if (ctx) {
+                const comparisonChart = new Chart(ctx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['開發速度', '靈活性與彈性', '行動裝置支援', '現代技術學習曲線'],
+                        datasets: [
+                            {
+                                label: 'FHIR',
+                                data: [90, 85, 95, 80],
+                                backgroundColor: 'rgba(37, 99, 235, 0.7)',
+                                borderColor: 'rgba(37, 99, 235, 1)',
+                                borderWidth: 1,
+                                borderRadius: 4
+                            },
+                            {
+                                label: '傳統標準 (如 HL7v2)',
+                                data: [30, 20, 25, 40],
+                                backgroundColor: 'rgba(107, 114, 128, 0.5)',
+                                borderColor: 'rgba(107, 114, 128, 1)',
+                                borderWidth: 1,
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'y', 
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                max: 100,
+                                grid: {
+                                    display: true,
+                                    color: '#e5e7eb'
+                                },
+                                ticks: {
+                                    font: {
+                                        family: "'Noto Sans TC', sans-serif"
+                                    },
+                                    callback: function(value) {
+                                        return value + '%';
+                                    }
+                                }
+                            },
+                            y: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: {
+                                        family: "'Noto Sans TC', sans-serif",
+                                        size: 13
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: {
+                                        family: "'Noto Sans TC', sans-serif",
+                                        size: 14
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                enabled: true,
+                                titleFont: {
+                                    family: "'Noto Sans TC', sans-serif"
+                                },
+                                bodyFont: {
+                                    family: "'Noto Sans TC', sans-serif"
+                                },
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed.x !== null) {
+                                            label += context.parsed.x + '% (概念評分)';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
